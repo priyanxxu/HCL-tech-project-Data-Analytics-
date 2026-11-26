@@ -1,0 +1,5 @@
+priority,response_target_minutes,resolution_target_hours
+Critical,15,4
+High,30,8
+Medium,60,24
+Low,120,48

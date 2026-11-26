@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IT Help-Desk Ticket Analytics & Performance Intelligence</title>
+  <link rel="stylesheet" href="style.css">
+  <!-- Chart.js from CDN with offline fallback capability -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Embedded Data Bundle for offline and file:// execution -->
+  <script src="data.js"></script>
+</head>
+<body>
+
+  <!-- Sidebar Navigation -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="logo-badge">IT</div>
+      <div class="logo-text">
+        <h2>IT Analytics Intel</h2>
+        <span>Enterprise Platform</span>
+      </div>
+    </div>
+
+    <ul class="nav-menu">
+      <li class="nav-item">
+        <button class="nav-btn active" data-page="page-overview">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          Executive Overview
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-btn" data-page="page-sla">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          SLA Performance
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-btn" data-page="page-tickets">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+          Ticket Analysis
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-btn" data-page="page-agents">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"/></svg>
+          Agent Performance
+        </button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-btn" data-page="page-csat">
+          <svg fill="none" viewBox="0 0 24 24" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M14.828 14.828a4 4 0 01-5.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Customer Experience
+        </button>
+      </li>
+    </ul>
+
+    <div class="sidebar-footer">
+      <div class="system-status">
+        <div class="status-dot"></div>
+        <span>Data Engine: Live Online</span>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div class="main-wrapper">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-title-box">
+        <h1 id="page-title">Executive Overview</h1>
+        <p>IT Operations Intelligence & Strategic Decision Platform</p>
+      </div>
+
+      <div class="header-actions">
+        <span class="record-badge" id="record-count-badge">Loaded 12,500 Tickets</span>
+        <button class="btn btn-secondary" id="btn-open-upload">
+          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload CSV
+        </button>
+        <button class="btn btn-primary" id="btn-export-csv">
+          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export CSV
+        </button>
+      </div>
+    </header>
+
+    <!-- Slicers Ribbon -->
+    <section class="filter-bar">
+      <div class="filter-group">
+        <label>Date From</label>
+        <input type="date" id="filter-date-start" value="2025-12-01">
+      </div>
+      <div class="filter-group">
+        <label>Date To</label>
+        <input type="date" id="filter-date-end" value="2026-11-26">
+      </div>
+      <div class="filter-group">
+        <label>Department</label>
+        <select id="filter-dept">
+          <option value="All">All Departments</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Priority</label>
+        <select id="filter-priority">
+          <option value="All">All Priorities</option>
+          <option value="Critical">Critical</option>
+          <option value="High">High</option>
+          <option value="Medium">Medium</option>
+          <option value="Low">Low</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Category</label>
+        <select id="filter-category">
+          <option value="All">All Categories</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Team</label>
+        <select id="filter-team">
+          <option value="All">All Teams</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <label>Status</label>
+        <select id="filter-status">
+          <option value="All">All Statuses</option>
+          <option value="Open">Open</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Closed">Closed</option>
+          <option value="Reopened">Reopened</option>
+        </select>
+      </div>
+      <div class="filter-group">
+        <input type="text" id="filter-search" placeholder="Search ID, Agent, Issue..." style="width: 170px;">
+      </div>
+      <button class="btn-reset" id="btn-reset-filters">Reset Filters</button>
+    </section>
+
+    <!-- Dynamic Content Body -->
+    <main class="content-body">
+
+      <!-- ================= PAGE 1: EXECUTIVE OVERVIEW ================= -->
+      <section id="page-overview" class="dashboard-page active">
+        <!-- KPI Cards Grid -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-title">Total Tickets</span>
+            <div class="kpi-value" id="kpi-total-tickets">--</div>
+            <div class="kpi-subtext"><span class="badge-tag badge-blue">Intake</span> Ingested volume</div>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-title">Open Backlog</span>
+            <div class="kpi-value" id="kpi-open-tickets">--</div>
+            <div class="kpi-subtext">Active triage & in-flight</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Avg Resolution Time</span>
+            <div class="kpi-value" id="kpi-avg-resolution">--</div>
+            <div class="kpi-subtext">Hours (MTTR)</div>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-title">SLA Compliance Rate</span>
+            <div class="kpi-value" id="kpi-sla-compliance">--</div>
+            <div class="kpi-subtext"><span class="badge-tag badge-green">Target: 85%</span> Overall health</div>
+          </div>
+          <div class="kpi-card kpi-breach">
+            <span class="kpi-title">Total SLA Breaches</span>
+            <div class="kpi-value" id="kpi-sla-breaches">--</div>
+            <div class="kpi-subtext"><span class="badge-tag badge-red">Breaches</span> Contract violations</div>
+          </div>
+          <div class="kpi-card kpi-teal">
+            <span class="kpi-title">Avg CSAT Rating</span>
+            <div class="kpi-value" id="kpi-csat-score">--</div>
+            <div class="kpi-subtext">Out of 5.0 (Customer score)</div>
+          </div>
+        </div>
+
+        <!-- Charts Grid 1 -->
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Monthly Ticket Intake & SLA Breaches Trend</h3>
+              <span>12-Month Performance</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-monthly-trend"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Department-Wise Ticket Volume</h3>
+              <span>Organizational Demand</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-dept-volume"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Grid 2 -->
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Ticket Distribution by Priority</h3>
+              <span>Severity Breakdown</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-priority-donut"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Ticket Status Distribution</h3>
+              <span>Lifecycle Stages</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-status-bar"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 2: SLA PERFORMANCE ================= -->
+      <section id="page-sla" class="dashboard-page">
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-success">
+            <span class="kpi-title">SLA Compliance %</span>
+            <div class="kpi-value" id="sla-kpi-compliance">--</div>
+            <div class="kpi-subtext">Target >= 85.0%</div>
+          </div>
+          <div class="kpi-card kpi-breach">
+            <span class="kpi-title">Critical SLA Compliance</span>
+            <div class="kpi-value" id="sla-kpi-critical">--</div>
+            <div class="kpi-subtext">4-Hour Target SLA</div>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-title">High Priority SLA</span>
+            <div class="kpi-value" id="sla-kpi-high">--</div>
+            <div class="kpi-subtext">8-Hour Target SLA</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">Avg First Response</span>
+            <div class="kpi-value" id="sla-kpi-frt">--</div>
+            <div class="kpi-subtext">Minutes (MTTA)</div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>SLA Breaches by Priority</h3>
+              <span>Risk by Severity</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-sla-priority"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>SLA Breaches by Department</h3>
+              <span>Operational Risk</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-sla-department"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>SLA Breaches Over Time (Monthly)</h3>
+              <span>Violation Trajectory</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-sla-time"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Actual Resolution Time vs. SLA Target</h3>
+              <span>Category Benchmark (Hours)</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-sla-target-comparison"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 3: TICKET ANALYSIS ================= -->
+      <section id="page-tickets" class="dashboard-page">
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Ticket Volume by Primary Category</h3>
+              <span>Technical Domain Breakdown</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-tickets-category"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Top 10 Technical Subcategories</h3>
+              <span>Recurring Incident Drivers</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-tickets-subcat"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Intake Channels Distribution</h3>
+              <span>Submission Method</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-tickets-channel"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Ticket Volume by Office Location</h3>
+              <span>Geographic Distribution</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-tickets-location"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 4: AGENT PERFORMANCE ================= -->
+      <section id="page-agents" class="dashboard-page">
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-title">Active Support Staff</span>
+            <div class="kpi-value" id="agent-kpi-count">--</div>
+            <div class="kpi-subtext">Dedicated Technicians</div>
+          </div>
+          <div class="kpi-card kpi-teal">
+            <span class="kpi-title">Avg Tickets per Agent</span>
+            <div class="kpi-value" id="agent-kpi-workload">--</div>
+            <div class="kpi-subtext">Workload Distribution</div>
+          </div>
+          <div class="kpi-card kpi-success">
+            <span class="kpi-title">Top SLA Performer</span>
+            <div class="kpi-value" id="agent-kpi-top">--</div>
+            <div class="kpi-subtext">SLA Compliance Rate</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">First Contact Resolution</span>
+            <div class="kpi-value" id="agent-kpi-fcr">--</div>
+            <div class="kpi-subtext">Sub-4hr First Touch</div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Tickets Handled per Agent</h3>
+              <span>Volume Comparison</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-agent-volume"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Agent SLA Compliance Rate (%)</h3>
+              <span>Quality Benchmark</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-agent-sla"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="chart-card-header">
+            <h3>Agent Performance & Productivity Scorecard</h3>
+            <span>Detailed Operational Metrics</span>
+          </div>
+          <div class="table-responsive">
+            <table id="table-agent-roster">
+              <thead>
+                <tr>
+                  <th>Agent Name</th>
+                  <th>Assigned Team</th>
+                  <th>Experience</th>
+                  <th>Location</th>
+                  <th>Tickets Handled</th>
+                  <th>SLA Compliance</th>
+                  <th>Avg MTTR (hrs)</th>
+                  <th>Reopened</th>
+                  <th>Avg CSAT</th>
+                </tr>
+              </thead>
+              <tbody>
+                <!-- Populated via app.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= PAGE 5: CUSTOMER EXPERIENCE ================= -->
+      <section id="page-csat" class="dashboard-page">
+        <div class="kpi-grid">
+          <div class="kpi-card kpi-teal">
+            <span class="kpi-title">Enterprise CSAT</span>
+            <div class="kpi-value" id="csat-kpi-score">--</div>
+            <div class="kpi-subtext">Scale 1.0 to 5.0</div>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-title">CSAT Response Rate</span>
+            <div class="kpi-value" id="csat-kpi-rate">--</div>
+            <div class="kpi-subtext">Survey Completion %</div>
+          </div>
+          <div class="kpi-card kpi-warning">
+            <span class="kpi-title">Ticket Reopen Rate</span>
+            <div class="kpi-value" id="csat-kpi-reopen">--</div>
+            <div class="kpi-subtext">Recurring Escalations</div>
+          </div>
+          <div class="kpi-card kpi-breach">
+            <span class="kpi-title">Ticket Escalation Rate</span>
+            <div class="kpi-value" id="csat-kpi-escalation">--</div>
+            <div class="kpi-subtext">Tier 2/3 Escalations</div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Customer Satisfaction by Department</h3>
+              <span>Internal Service Perception</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-csat-department"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Customer Satisfaction by Priority</h3>
+              <span>Urgency Impact</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-csat-priority"></canvas>
+            </div>
+          </div>
+        </div>
+
+        <div class="charts-grid-2">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>CSAT Deterioration by Reopened Count</h3>
+              <span>Bounce-back Penalty Analysis</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-csat-reopen"></canvas>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Escalation Rate by Category</h3>
+              <span>Technical Complexity Areas</span>
+            </div>
+            <div class="chart-container">
+              <canvas id="chart-csat-escalation"></canvas>
+            </div>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- CSV Upload Modal -->
+  <div class="modal-overlay" id="upload-modal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3>Upload IT Help-Desk CSV</h3>
+        <button class="modal-close" id="btn-close-modal">&times;</button>
+      </div>
+      <div class="dropzone" id="dropzone">
+        <svg width="40" height="40" fill="none" viewBox="0 0 24 24" stroke="var(--blue)" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+        <p><strong>Drag and drop</strong> tickets.csv here, or click to browse</p>
+        <input type="file" id="file-input" accept=".csv" style="display: none;">
+      </div>
+    </div>
+  </div>
+
+  <!-- Application Logic -->
+  <script src="app.js"></script>
+</body>
+</html>

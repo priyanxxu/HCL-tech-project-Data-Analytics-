@@ -1,0 +1,9 @@
+department_id,department_name,employee_count,location
+DEP-01,Engineering,680,New York
+DEP-02,Sales,450,New York
+DEP-03,Customer Support,380,Austin
+DEP-04,Marketing,220,San Francisco
+DEP-05,Finance,190,London
+DEP-06,Operations,210,Singapore
+DEP-07,Human Resources,130,New York
+DEP-08,Legal & Compliance,75,London

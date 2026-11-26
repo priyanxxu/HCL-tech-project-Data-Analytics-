@@ -1,0 +1,29 @@
+agent_id,agent_name,team,experience_level,location,joining_date
+AGT-101,Alex Chen,Tier 1 Support,Senior,New York,2021-03-15
+AGT-102,Priya Sharma,Tier 1 Support,Mid-Level,Austin,2022-06-10
+AGT-103,Liam O'Connor,Tier 1 Support,Junior,London,2024-01-08
+AGT-104,Fatima Al-Mansoor,Tier 1 Support,Senior,Singapore,2021-08-20
+AGT-105,Marcus Brody,Tier 1 Support,Junior,Austin,2023-11-01
+AGT-106,Elena Rostova,Tier 1 Support,Mid-Level,London,2022-09-15
+AGT-107,David Kim,Tier 1 Support,Lead,New York,2020-02-12
+AGT-108,Zoe Washington,Tier 1 Support,Junior,San Francisco,2024-03-01
+AGT-201,Carlos Mendez,Desktop Support,Senior,New York,2020-07-18
+AGT-202,Hannah Schmidt,Desktop Support,Mid-Level,London,2022-04-12
+AGT-203,Rajesh Patel,Desktop Support,Lead,Austin,2019-11-05
+AGT-204,Chloe Dubois,Desktop Support,Junior,San Francisco,2023-08-22
+AGT-205,Benjamin Taylor,Desktop Support,Mid-Level,Singapore,2023-02-14
+AGT-301,Vikram Malhotra,Network Ops,Lead,New York,2019-04-10
+AGT-302,Aisha Abubakar,Network Ops,Senior,London,2021-10-04
+AGT-303,Sean MacLeod,Network Ops,Mid-Level,Austin,2022-12-01
+AGT-304,Kavita Rao,Network Ops,Junior,Singapore,2024-02-15
+AGT-401,Nathaniel Drake,Security Ops,Lead,New York,2018-09-01
+AGT-402,Grace Hopper-Lin,Security Ops,Senior,San Francisco,2021-05-18
+AGT-403,Tariq Hassan,Security Ops,Mid-Level,London,2023-01-16
+AGT-404,Siddharth Verma,Security Ops,Junior,Austin,2023-09-25
+AGT-501,Dmitri Volkov,Infrastructure Support,Senior,London,2020-08-30
+AGT-502,Jessica Miller,Infrastructure Support,Lead,New York,2019-01-22
+AGT-503,Arun Nair,Infrastructure Support,Mid-Level,Austin,2022-07-19
+AGT-504,Mei-Ling Zhou,Infrastructure Support,Junior,Singapore,2024-04-05
+AGT-601,Lucas Silva,App Support,Senior,New York,2021-02-14
+AGT-602,Amina Begum,App Support,Mid-Level,London,2022-11-08
+AGT-603,Oliver Bennett,App Support,Junior,San Francisco,2023-10-10
