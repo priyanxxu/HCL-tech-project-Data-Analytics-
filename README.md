@@ -309,5 +309,8 @@ The visualizations generated during analysis are stored in `visualizations/`:
 
 ## 14. License & Author
 
-- **Author:** Senior Data Analyst, BI Developer & Data Engineer
-- **License:** MIT Open Source
+- **Author:** Priyanshu Kumar
+- **Role:** Aspiring Data Analyst | BI Developer | Data Enthusiast
+- **License:** MIT License
+
+This project is open-source and available for educational and personal use under the MIT License.
