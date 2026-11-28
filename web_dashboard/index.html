@@ -399,15 +399,15 @@
             <table id="table-agent-roster">
               <thead>
                 <tr>
-                  <th>Agent Name</th>
-                  <th>Assigned Team</th>
-                  <th>Experience</th>
-                  <th>Location</th>
-                  <th>Tickets Handled</th>
-                  <th>SLA Compliance</th>
-                  <th>Avg MTTR (hrs)</th>
-                  <th>Reopened</th>
-                  <th>Avg CSAT</th>
+                  <th class="sortable" data-col="name">Agent Name</th>
+                  <th class="sortable" data-col="team">Assigned Team</th>
+                  <th class="sortable" data-col="experience">Experience</th>
+                  <th class="sortable" data-col="location">Location</th>
+                  <th class="sortable" data-col="total">Tickets Handled</th>
+                  <th class="sortable" data-col="slaPct">SLA Compliance</th>
+                  <th class="sortable" data-col="avgRes">Avg MTTR (hrs)</th>
+                  <th class="sortable" data-col="reopened">Reopened</th>
+                  <th class="sortable" data-col="avgCsat">Avg CSAT</th>
                 </tr>
               </thead>
               <tbody>
@@ -505,6 +505,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Floating Toast Notifications Container -->
+  <div class="toast-container" id="toast-container"></div>
 
   <!-- Application Logic -->
   <script src="app.js"></script>

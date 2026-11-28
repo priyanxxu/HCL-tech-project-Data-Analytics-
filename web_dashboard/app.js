@@ -1,13 +1,15 @@
 /**
  * IT Help-Desk Ticket Analytics & Performance Intelligence
- * Core Application Engine (app.js)
+ * Core Application Engine (app.js) - Enterprise v2.0
  * 
  * Features:
  * - In-memory multi-dimensional analytical engine
  * - Dynamic KPI calculations across 14 enterprise metrics
  * - Real-time multi-slicer filtering (Date, Dept, Priority, Category, Team, Status, Search)
- * - Chart.js lifecycle management across 16 visual charts
- * - Agent scorecard computation and ranking
+ * - Interactive sorting across all columns of the Agent Performance Scorecard
+ * - Dynamic Top Performer determination
+ * - Formatted Chart.js tooltips with contextual units
+ * - Sleek non-blocking toast notifications
  * - CSV parsing and ingestion engine for custom dataset upload
  * - Export filtered data to CSV
  */
@@ -42,14 +44,40 @@ let activeFilters = {
 
 let activePage = "page-overview";
 const chartInstances = {};
+let tableSort = { col: "total", dir: "desc" };
 
 // -------------------------------------------------------------
-// 1. Initialization & Ingestion
+// 1. Toast Notification Utility
+// -------------------------------------------------------------
+function showToast(message, type = "success") {
+  const container = document.getElementById("toast-container");
+  if (!container) return;
+  const toast = document.createElement("div");
+  toast.className = `toast ${type === "error" ? "toast-error" : "toast-success"}`;
+  
+  const iconSvg = type === "error" 
+    ? '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>'
+    : '<svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" /></svg>';
+  
+  toast.innerHTML = `${iconSvg}<span>${message}</span>`;
+  container.appendChild(toast);
+  
+  setTimeout(() => {
+    toast.style.opacity = "0";
+    toast.style.transform = "translateY(10px)";
+    toast.style.transition = "all 0.3s ease";
+    setTimeout(() => toast.remove(), 300);
+  }, 3500);
+}
+
+// -------------------------------------------------------------
+// 2. Initialization & Ingestion
 // -------------------------------------------------------------
 document.addEventListener("DOMContentLoaded", () => {
   initNavigation();
   initUploadModal();
   initExportButton();
+  initTableSort();
   loadInitialDataset();
 });
 
@@ -82,13 +110,34 @@ function parseAndMountData(bundle) {
   departmentsList = bundle.departments || [];
   slaMatrix = bundle.sla_targets || [];
 
+  updateDateBounds(rawTickets);
   populateSlicerDropdowns();
   bindSlicerEvents();
   applyFiltersAndRender();
 }
 
+function updateDateBounds(tickets) {
+  const dates = tickets.map(t => t.created_date).filter(Boolean).sort();
+  if (!dates.length) return;
+  const minDate = dates[0];
+  const maxDate = dates[dates.length - 1];
+
+  const startEl = document.getElementById("filter-date-start");
+  const endEl = document.getElementById("filter-date-end");
+  if (startEl && endEl) {
+    startEl.min = minDate;
+    startEl.max = maxDate;
+    endEl.min = minDate;
+    endEl.max = maxDate;
+    startEl.value = minDate;
+    endEl.value = maxDate;
+    activeFilters.dateStart = minDate;
+    activeFilters.dateEnd = maxDate;
+  }
+}
+
 // -------------------------------------------------------------
-// 2. Slicers & Filtering Architecture
+// 3. Slicers & Filtering Architecture
 // -------------------------------------------------------------
 function populateSlicerDropdowns() {
   // Departments
@@ -130,9 +179,13 @@ function bindSlicerEvents() {
   });
 
   document.getElementById("btn-reset-filters").addEventListener("click", () => {
+    const dates = rawTickets.map(t => t.created_date).filter(Boolean).sort();
+    const minDate = dates.length ? dates[0] : "2025-12-01";
+    const maxDate = dates.length ? dates[dates.length - 1] : "2026-11-26";
+
     activeFilters = {
-      dateStart: "2025-12-01",
-      dateEnd: "2026-11-26",
+      dateStart: minDate,
+      dateEnd: maxDate,
       dept: "All",
       priority: "All",
       category: "All",
@@ -140,8 +193,8 @@ function bindSlicerEvents() {
       status: "All",
       search: ""
     };
-    document.getElementById("filter-date-start").value = "2025-12-01";
-    document.getElementById("filter-date-end").value = "2026-11-26";
+    document.getElementById("filter-date-start").value = minDate;
+    document.getElementById("filter-date-end").value = maxDate;
     document.getElementById("filter-dept").value = "All";
     document.getElementById("filter-priority").value = "All";
     document.getElementById("filter-category").value = "All";
@@ -149,6 +202,7 @@ function bindSlicerEvents() {
     document.getElementById("filter-status").value = "All";
     document.getElementById("filter-search").value = "";
     applyFiltersAndRender();
+    showToast("Filters reset to default view");
   });
 }
 
@@ -185,7 +239,7 @@ function updateRecordBadge(count) {
 }
 
 // -------------------------------------------------------------
-// 3. Dynamic KPI Engine
+// 4. Dynamic KPI Engine
 // -------------------------------------------------------------
 function calculateKPIs(filtered) {
   const total = filtered.length;
@@ -194,35 +248,36 @@ function calculateKPIs(filtered) {
       total: 0, open: 0, resolved: 0, backlog: 0,
       avgResolution: 0, slaCompliance: 0, breaches: 0,
       csat: 0, criticalSLA: 0, highSLA: 0, avgFRT: 0,
-      reopenRate: 0, escalationRate: 0, fcrRate: 0
+      reopenRate: 0, escalationRate: 0, fcrRate: 0,
+      csatResponseRate: 0
     };
   }
 
   const openTickets = filtered.filter(t => ["Open", "In Progress", "Reopened"].includes(t.status));
   const resolvedTickets = filtered.filter(t => ["Resolved", "Closed"].includes(t.status));
 
-  // Avg Resolution Time
+  // Avg Resolution Time (MTTR)
   const resTimes = resolvedTickets
     .map(t => t.resolution_time_hours)
     .filter(v => v !== null && !isNaN(v));
   const avgResolution = resTimes.length ? (resTimes.reduce((a, b) => a + b, 0) / resTimes.length) : 0;
 
-  // SLA
-  const evaluatedSLA = filtered.filter(t => ["Met", "Breached"].includes(t.sla_status));
-  const metSLA = filtered.filter(t => t.sla_status === "Met").length;
+  // SLA Compliance (Includes "Met" and "In SLA" for open tickets within threshold)
+  const evaluatedSLA = filtered.filter(t => ["Met", "Breached", "In SLA"].includes(t.sla_status));
+  const metSLA = filtered.filter(t => ["Met", "In SLA"].includes(t.sla_status)).length;
   const breaches = filtered.filter(t => t.sla_status === "Breached").length;
   const slaCompliance = evaluatedSLA.length ? (metSLA / evaluatedSLA.length) * 100 : 0;
 
   // Priority specific SLAs
   const critTickets = evaluatedSLA.filter(t => t.priority === "Critical");
-  const critMet = critTickets.filter(t => t.sla_status === "Met").length;
+  const critMet = critTickets.filter(t => ["Met", "In SLA"].includes(t.sla_status)).length;
   const criticalSLA = critTickets.length ? (critMet / critTickets.length) * 100 : 0;
 
   const highTickets = evaluatedSLA.filter(t => t.priority === "High");
-  const highMet = highTickets.filter(t => t.sla_status === "Met").length;
+  const highMet = highTickets.filter(t => ["Met", "In SLA"].includes(t.sla_status)).length;
   const highSLA = highTickets.length ? (highMet / highTickets.length) * 100 : 0;
 
-  // First Response
+  // First Response (MTTA)
   const frtList = filtered.map(t => t.first_response_time_minutes).filter(v => v !== null && !isNaN(v));
   const avgFRT = frtList.length ? (frtList.reduce((a, b) => a + b, 0) / frtList.length) : 0;
 
@@ -266,7 +321,7 @@ function calculateKPIs(filtered) {
   };
 }
 
-function updateKPIDisplays(kpis) {
+function updateKPIDisplays(kpis, filtered) {
   // Page 1: Overview
   setElText("kpi-total-tickets", kpis.total.toLocaleString());
   setElText("kpi-open-tickets", kpis.open.toLocaleString());
@@ -281,14 +336,41 @@ function updateKPIDisplays(kpis) {
   setElText("sla-kpi-high", `${kpis.highSLA}%`);
   setElText("sla-kpi-frt", `${kpis.avgFRT}m`);
 
-  // Page 4: Agents
+  // Page 4: Agents (Calculated dynamically)
+  const dataset = filtered || rawTickets;
   const activeAgentSet = new Set(
-    rawTickets.map(t => t.assigned_agent).filter(a => a && a !== "Unassigned Triage Queue")
+    dataset.map(t => t.assigned_agent).filter(a => a && a !== "Unassigned Triage Queue")
   );
   setElText("agent-kpi-count", activeAgentSet.size);
   const avgWorkload = activeAgentSet.size ? (kpis.total / activeAgentSet.size).toFixed(1) : "0";
   setElText("agent-kpi-workload", avgWorkload);
-  setElText("agent-kpi-top", "Alex Chen (91.4%)");
+
+  // Dynamic Top SLA Performer
+  const agentMap = {};
+  dataset.forEach(t => {
+    const a = t.assigned_agent;
+    if (!a || a === "Unassigned Triage Queue") return;
+    if (!agentMap[a]) agentMap[a] = { name: a, total: 0, met: 0, breached: 0 };
+    agentMap[a].total++;
+    if (t.sla_status === "Met" || t.sla_status === "In SLA") agentMap[a].met++;
+    if (t.sla_status === "Breached") agentMap[a].breached++;
+  });
+
+  const evaluatedAgents = Object.values(agentMap).filter(a => a.total >= (kpis.total > 50 ? 5 : 1));
+  if (evaluatedAgents.length) {
+    evaluatedAgents.sort((a, b) => {
+      const aPct = a.met / (a.met + a.breached || 1);
+      const bPct = b.met / (b.met + b.breached || 1);
+      if (bPct !== aPct) return bPct - aPct;
+      return b.total - a.total;
+    });
+    const top = evaluatedAgents[0];
+    const topPct = ((top.met / (top.met + top.breached || 1)) * 100).toFixed(1);
+    setElText("agent-kpi-top", `${top.name} (${topPct}%)`);
+  } else {
+    setElText("agent-kpi-top", "N/A");
+  }
+
   setElText("agent-kpi-fcr", `${kpis.fcrRate}%`);
 
   // Page 5: CSAT
@@ -304,7 +386,7 @@ function setElText(id, val) {
 }
 
 // -------------------------------------------------------------
-// 4. Chart Rendering Lifecycle
+// 5. Chart Rendering Lifecycle
 // -------------------------------------------------------------
 function renderCharts(filtered) {
   renderPage1Charts(filtered);
@@ -351,7 +433,14 @@ function renderPage1Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: "top" } },
+        plugins: {
+          legend: { position: "top" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true, grid: { color: "#F1F5F9" } } }
       }
     });
@@ -379,7 +468,14 @@ function renderPage1Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Volume: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true, grid: { color: "#F1F5F9" } } }
       }
     });
@@ -406,7 +502,18 @@ function renderPage1Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: "right" } }
+        plugins: {
+          legend: { position: "right" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                const pct = total ? ((ctx.raw / total) * 100).toFixed(1) : "0";
+                return ` ${ctx.label}: ${ctx.raw.toLocaleString()} (${pct}%)`;
+              }
+            }
+          }
+        }
       }
     });
   }
@@ -434,7 +541,14 @@ function renderPage1Charts(data) {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Count: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { x: { beginAtZero: true } }
       }
     });
@@ -474,6 +588,13 @@ function renderPage2Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` SLA Breach Rate: ${ctx.raw}%`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true, max: 40, ticks: { callback: v => `${v}%` } } }
       }
     });
@@ -508,7 +629,14 @@ function renderPage2Charts(data) {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Breach Rate: ${ctx.raw}%`
+            }
+          }
+        },
         scales: { x: { beginAtZero: true, ticks: { callback: v => `${v}%` } } }
       }
     });
@@ -548,6 +676,13 @@ function renderPage2Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Breach Trajectory: ${ctx.raw}%`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true, ticks: { callback: v => `${v}%` } } }
       }
     });
@@ -580,6 +715,13 @@ function renderPage2Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` ${ctx.dataset.label}: ${ctx.raw} hrs`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true } }
       }
     });
@@ -610,7 +752,14 @@ function renderPage3Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Volume: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true } }
       }
     });
@@ -639,7 +788,14 @@ function renderPage3Charts(data) {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Incidents: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { x: { beginAtZero: true } }
       }
     });
@@ -666,7 +822,18 @@ function renderPage3Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { position: "right" } }
+        plugins: {
+          legend: { position: "right" },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                const pct = total ? ((ctx.raw / total) * 100).toFixed(1) : "0";
+                return ` ${ctx.label}: ${ctx.raw.toLocaleString()} (${pct}%)`;
+              }
+            }
+          }
+        }
       }
     });
   }
@@ -693,7 +860,14 @@ function renderPage3Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Ingested: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
         scales: { y: { beginAtZero: true } }
       }
     });
@@ -702,15 +876,20 @@ function renderPage3Charts(data) {
 
 // --- Page 4: Agent Performance & Table ---
 function renderPage4Charts(data) {
+  const metaAgentMap = {};
+  agentsRoster.forEach(ar => { metaAgentMap[ar.agent_name] = ar; });
+
   const agentMap = {};
   data.forEach(t => {
     const a = t.assigned_agent;
     if (!a || a === "Unassigned Triage Queue") return;
     if (!agentMap[a]) {
+      const meta = metaAgentMap[a] || {};
       agentMap[a] = {
         name: a,
-        team: t.assigned_team,
-        location: t.location,
+        team: meta.team || t.assigned_team || "Support",
+        experience: meta.experience_level || "Mid-Level",
+        location: meta.location || t.location || "Remote",
         total: 0,
         met: 0,
         breached: 0,
@@ -720,7 +899,7 @@ function renderPage4Charts(data) {
       };
     }
     agentMap[a].total++;
-    if (t.sla_status === "Met") agentMap[a].met++;
+    if (t.sla_status === "Met" || t.sla_status === "In SLA") agentMap[a].met++;
     if (t.sla_status === "Breached") agentMap[a].breached++;
     if (t.reopened_count > 0) agentMap[a].reopened++;
     if (t.resolution_time_hours !== null) agentMap[a].resTimes.push(t.resolution_time_hours);
@@ -740,20 +919,29 @@ function renderPage4Charts(data) {
     };
   });
 
-  // Sort by volume
-  agentStats.sort((a, b) => b.total - a.total);
+  // Dynamic Multi-Column Sorting
+  agentStats.sort((a, b) => {
+    let valA = a[tableSort.col];
+    let valB = b[tableSort.col];
+    if (typeof valA === "string") valA = valA.toLowerCase();
+    if (typeof valB === "string") valB = valB.toLowerCase();
+    if (valA < valB) return tableSort.dir === "asc" ? -1 : 1;
+    if (valA > valB) return tableSort.dir === "asc" ? 1 : -1;
+    return 0;
+  });
 
-  // 1. Volume Bar
+  // 1. Volume Bar (Top 15 by volume)
+  const topByVolume = [...agentStats].sort((a, b) => b.total - a.total).slice(0, 15);
   destroyChart("chart-agent-volume");
   const ctx1 = document.getElementById("chart-agent-volume");
   if (ctx1) {
     chartInstances["chart-agent-volume"] = new Chart(ctx1, {
       type: "bar",
       data: {
-        labels: agentStats.slice(0, 15).map(a => a.name.split(" ")[0]),
+        labels: topByVolume.map(a => a.name),
         datasets: [{
           label: "Tickets Handled",
-          data: agentStats.slice(0, 15).map(a => a.total),
+          data: topByVolume.map(a => a.total),
           backgroundColor: PALETTE.navy,
           borderRadius: 4
         }]
@@ -761,8 +949,18 @@ function renderPage4Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true } }
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Handled: ${ctx.raw.toLocaleString()} tickets`
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { maxRotation: 45, minRotation: 25 } },
+          y: { beginAtZero: true }
+        }
       }
     });
   }
@@ -774,47 +972,74 @@ function renderPage4Charts(data) {
     chartInstances["chart-agent-sla"] = new Chart(ctx2, {
       type: "bar",
       data: {
-        labels: agentStats.slice(0, 15).map(a => a.name.split(" ")[0]),
+        labels: topByVolume.map(a => a.name),
         datasets: [{
           label: "SLA %",
-          data: agentStats.slice(0, 15).map(a => a.slaPct),
-          backgroundColor: agentStats.slice(0, 15).map(a => a.slaPct >= 80 ? PALETTE.green : PALETTE.coral),
+          data: topByVolume.map(a => a.slaPct),
+          backgroundColor: topByVolume.map(a => a.slaPct >= 80 ? PALETTE.green : PALETTE.coral),
           borderRadius: 4
         }]
       },
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, max: 100, ticks: { callback: v => `${v}%` } } }
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` SLA Compliance: ${ctx.raw}%`
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { maxRotation: 45, minRotation: 25 } },
+          y: { beginAtZero: true, max: 100, ticks: { callback: v => `${v}%` } }
+        }
       }
     });
   }
 
-  // Populate Table
+  // Populate Interactive Scorecard Table
   const tbody = document.querySelector("#table-agent-roster tbody");
   if (tbody) {
-    const metaAgentMap = {};
-    agentsRoster.forEach(ar => { metaAgentMap[ar.agent_name] = ar; });
-
     tbody.innerHTML = agentStats.map(ag => {
-      const exp = metaAgentMap[ag.name]?.experience_level || "Mid-Level";
-      const badgeCls = ag.slaPct >= 80 ? "badge-green" : "badge-red";
+      const badgeCls = ag.slaPct >= 80 ? "badge-green" : (ag.slaPct >= 70 ? "badge-blue" : "badge-red");
       return `
         <tr>
           <td><strong>${ag.name}</strong></td>
           <td>${ag.team}</td>
-          <td>${exp}</td>
+          <td>${ag.experience}</td>
           <td>${ag.location}</td>
           <td>${ag.total.toLocaleString()}</td>
           <td><span class="badge-tag ${badgeCls}">${ag.slaPct}%</span></td>
           <td>${ag.avgRes}h</td>
           <td>${ag.reopened}</td>
-          <td><strong>${ag.avgCsat}</strong></td>
+          <td><strong>${ag.avgCsat ? ag.avgCsat.toFixed(2) : 'N/A'}</strong></td>
         </tr>
       `;
     }).join("");
   }
+}
+
+function initTableSort() {
+  const headers = document.querySelectorAll("#table-agent-roster th.sortable");
+  headers.forEach(th => {
+    th.addEventListener("click", () => {
+      const col = th.getAttribute("data-col");
+      if (tableSort.col === col) {
+        tableSort.dir = tableSort.dir === "asc" ? "desc" : "asc";
+      } else {
+        tableSort.col = col;
+        tableSort.dir = ["name", "team", "experience", "location"].includes(col) ? "asc" : "desc";
+      }
+
+      headers.forEach(h => h.classList.remove("sort-asc", "sort-desc"));
+      th.classList.add(tableSort.dir === "asc" ? "sort-asc" : "sort-desc");
+
+      const filtered = getFilteredData();
+      renderPage4Charts(filtered);
+    });
+  });
 }
 
 // --- Page 5: Customer Experience (CSAT) ---
@@ -847,7 +1072,14 @@ function renderPage5Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Avg CSAT: ${ctx.raw} / 5.0`
+            }
+          }
+        },
         scales: { y: { min: 2.0, max: 5.0 } }
       }
     });
@@ -879,7 +1111,14 @@ function renderPage5Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Avg CSAT: ${ctx.raw} / 5.0`
+            }
+          }
+        },
         scales: { y: { min: 2.0, max: 5.0 } }
       }
     });
@@ -901,7 +1140,7 @@ function renderPage5Charts(data) {
     chartInstances["chart-csat-reopen"] = new Chart(ctx3, {
       type: "line",
       data: {
-        labels: ["0 Reopens (First Contact)", "1 Reopen", "2 Reopens", "3+ Reopens"],
+        labels: ["0 Reopens (First Touch)", "1 Reopen", "2 Reopens", "3+ Reopens"],
         datasets: [{
           label: "Mean CSAT Rating",
           data: reopenScores,
@@ -916,6 +1155,13 @@ function renderPage5Charts(data) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        plugins: {
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Mean CSAT: ${ctx.raw} / 5.0`
+            }
+          }
+        },
         scales: { y: { min: 1.0, max: 5.0 } }
       }
     });
@@ -951,7 +1197,14 @@ function renderPage5Charts(data) {
         indexAxis: "y",
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (ctx) => ` Escalation Rate: ${ctx.raw}%`
+            }
+          }
+        },
         scales: { x: { beginAtZero: true, ticks: { callback: v => `${v}%` } } }
       }
     });
@@ -959,7 +1212,7 @@ function renderPage5Charts(data) {
 }
 
 // -------------------------------------------------------------
-// 5. Navigation & UI Controls
+// 6. Navigation & UI Controls
 // -------------------------------------------------------------
 function initNavigation() {
   const buttons = document.querySelectorAll(".nav-btn");
@@ -997,12 +1250,12 @@ function applyFiltersAndRender() {
   const filtered = getFilteredData();
   updateRecordBadge(filtered.length);
   const kpis = calculateKPIs(filtered);
-  updateKPIDisplays(kpis);
+  updateKPIDisplays(kpis, filtered);
   renderCharts(filtered);
 }
 
 // -------------------------------------------------------------
-// 6. CSV Upload & Ingestion Engine
+// 7. CSV Upload & Ingestion Engine
 // -------------------------------------------------------------
 function initUploadModal() {
   const modal = document.getElementById("upload-modal");
@@ -1045,13 +1298,15 @@ function handleUploadedFile(file) {
 
 function parseUploadedCSV(csvText) {
   const lines = csvText.split(/\r\n|\n/).filter(line => line.trim().length > 0);
-  if (lines.length < 2) return;
+  if (lines.length < 2) {
+    showToast("Uploaded file contains insufficient rows.", "error");
+    return;
+  }
 
   const headers = lines[0].split(",").map(h => h.trim().replace(/^"|"$/g, ""));
   const newTickets = [];
 
   for (let i = 1; i < lines.length; i++) {
-    // Robust split on comma ignoring commas in quotes
     const row = lines[i].match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || lines[i].split(",");
     if (row.length < headers.length) continue;
 
@@ -1072,19 +1327,20 @@ function parseUploadedCSV(csvText) {
   }
 
   rawTickets = newTickets;
+  updateDateBounds(rawTickets);
   populateSlicerDropdowns();
   applyFiltersAndRender();
-  alert(`Successfully loaded ${newTickets.length.toLocaleString()} tickets from uploaded CSV!`);
+  showToast(`Successfully loaded ${newTickets.length.toLocaleString()} tickets from CSV!`);
 }
 
 // -------------------------------------------------------------
-// 7. Export Filtered Data to CSV
+// 8. Export Filtered Data to CSV
 // -------------------------------------------------------------
 function initExportButton() {
   document.getElementById("btn-export-csv").addEventListener("click", () => {
     const filtered = getFilteredData();
     if (!filtered.length) {
-      alert("No records match the current filter selection.");
+      showToast("No records match the current filter selection.", "error");
       return;
     }
 
@@ -1105,9 +1361,11 @@ function initExportButton() {
     const url = URL.createObjectURL(csvBlob);
     const link = document.createElement("a");
     link.setAttribute("href", url);
-    link.setAttribute("download", `filtered_it_tickets_${new Date().toISOString().slice(0, 10)}.csv`);
+    const dateStr = new Date().toISOString().slice(0, 10);
+    link.setAttribute("download", `filtered_it_tickets_${dateStr}.csv`);
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    showToast(`Exported ${filtered.length.toLocaleString()} records to CSV`);
   });
 }
